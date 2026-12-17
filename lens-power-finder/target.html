@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lens Power Finder · Target</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    .ui { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(20, 26, 34, 0.92); color: #e6edf3;
+          border-radius: 12px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center;
+          max-width: min(96vw, 820px); transition: opacity 0.4s; }
+    .ui.hide { opacity: 0; pointer-events: none; }
+    .ui button { font: inherit; background: #243142; color: #e6edf3; border: 1px solid #36475c; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+    .ui button[aria-pressed="true"] { background: #3ddc97; color: #04170e; border-color: transparent; font-weight: 700; }
+    .ui .info { color: #9fb0c3; font-size: 12px; flex-basis: 100%; text-align: center; }
+    input[type=range] { width: 160px; }
+  </style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="ui" id="ui">
+  <button data-mode="dots" aria-pressed="true">Dots (pattern method)</button>
+  <button data-mode="star" aria-pressed="false">Star (focus method)</button>
+  <label>Size <input id="size" type="range" min="8" max="80" step="1" value="24"></label>
+  <button id="fs">Fullscreen</button>
+  <div class="info" id="info"></div>
+</div>
+<script>
+  // Dots: a 7×7 grid of black dots whose centre dot is larger (it anchors the
+  // indices). Star: a 36-spoke Siemens star (edges in every orientation).
+  const cv = document.getElementById('cv'), ui = document.getElementById('ui'), info = document.getElementById('info');
+  const size = document.getElementById('size');
+  let mode = location.hash === '#star' ? 'star' : 'dots';
+  const saved = JSON.parse(localStorage.getItem('lpf.target') || '{}');
+  const sizes = { dots: saved.dots || 24, star: saved.star || 45 };
+
+  function draw() {
+    const dpr = window.devicePixelRatio || 1;
+    const W = innerWidth, H = innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#000';
+    const cx = W / 2, cy = H / 2;
+    if (mode === 'dots') {
+      const p = sizes.dots, r = 0.2 * p;
+      for (let j = -3; j <= 3; j++) {
+        for (let i = -3; i <= 3; i++) {
+          ctx.beginPath();
+          ctx.arc(cx + i * p, cy + j * p, i === 0 && j === 0 ? 1.6 * r : r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      info.textContent = `Grid ${(6 * p + 2 * r).toFixed(0)} px wide. Aim for about 3–4 cm on this screen: smaller for strong plus lenses or narrow frames, larger if the phone sees tiny dots. ` +
+        `Set the phone 30–50 cm away, glasses halfway, front of the glasses facing the phone.`;
+    } else {
+      const R = (sizes.star / 100) * Math.min(W, H), spokes = 36;   // radius as % of the short side
+      for (let k = 0; k < 2 * spokes; k += 2) {
+        const a0 = (k / (2 * spokes)) * Math.PI * 2, a1 = ((k + 1) / (2 * spokes)) * Math.PI * 2;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, a0, a1); ctx.closePath(); ctx.fill();
+      }
+      info.textContent = 'Siemens star for the focus sweep. Fill the phone\'s focus box with the star centre. Plus glasses: 25–33 cm away. Minus glasses: 50–100 cm.';
+    }
+    document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    size.value = sizes[mode];
+  }
+
+  document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.mode; history.replaceState(null, '', mode === 'star' ? '#star' : '#dots'); draw();
+  }));
+  size.addEventListener('input', () => {
+    sizes[mode] = +size.value; localStorage.setItem('lpf.target', JSON.stringify(sizes)); draw();
+  });
+  document.getElementById('fs').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
+  });
+  addEventListener('resize', draw);
+  addEventListener('hashchange', () => { mode = location.hash === '#star' ? 'star' : 'dots'; draw(); });
+
+  // Hide the controls after a few seconds so nothing but the target is on screen.
+  let t;
+  const wake = () => { ui.classList.remove('hide'); clearTimeout(t); t = setTimeout(() => ui.classList.add('hide'), 4000); };
+  ['pointermove', 'pointerdown', 'keydown'].forEach((e) => addEventListener(e, wake));
+  wake();
+  (async () => { try { await navigator.wakeLock?.request('screen'); } catch {} })();
+  draw();
+</script>
+</body>
+</html>

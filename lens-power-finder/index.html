@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f14">
+  <title>Lens Power Finder</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand">Lens Power Finder <span class="badge">prototype</span></div>
+    <button id="btnDemo" class="ghost small" title="Run with a simulated camera and a virtual lens">Demo mode</button>
+  </header>
+
+  <section class="stage" id="stage" aria-label="Camera view">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+    <div class="hud" id="hud" aria-live="polite">Camera off</div>
+    <div class="cam-cta" id="camCta">
+      <button id="btnStartCam" class="primary">Start camera</button>
+      <p class="hint">Uses the rear camera. Needs https://. Or tap <b>Demo mode</b> to try it with a virtual lens.</p>
+    </div>
+  </section>
+
+  <section class="demo" id="demoPanel" hidden>
+    <div class="demo-head">Demo: virtual lens <span class="muted">(the simulated camera sees this lens)</span></div>
+    <div class="row wrap">
+      <label>SPH <input id="dSph" type="number" step="0.25" value="-2.25"></label>
+      <label>CYL <input id="dCyl" type="number" step="0.25" value="-0.75"></label>
+      <label>AXIS <input id="dAx" type="number" step="1" min="1" max="180" value="80"></label>
+      <button id="btnDemoGlasses" class="small">Insert glasses</button>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="pattern" aria-selected="true">Pattern</button>
+    <button role="tab" data-tab="focus" aria-selected="false">Focus sweep</button>
+    <button role="tab" data-tab="results" aria-selected="false">Results</button>
+    <button role="tab" data-tab="how" aria-selected="false">How it works</button>
+  </nav>
+
+  <div class="eyebar" id="eyeBar">
+    <span class="muted">Measuring:</span>
+    <div class="seg" role="radiogroup" aria-label="Which lens">
+      <button data-eye="R" aria-pressed="true">Right lens (OD)</button>
+      <button data-eye="L" aria-pressed="false">Left lens (OS)</button>
+    </div>
+  </div>
+
+  <!-- ===================== PATTERN METHOD ===================== -->
+  <section class="panel" id="tab-pattern">
+    <p class="lead">Measures sphere, cylinder and axis from how the lens <b>stretches a dot grid</b>, the same principle as the commercial phone lensmeters. Works on any phone.</p>
+    <ol class="steps">
+      <li><b>Target:</b> on a laptop or monitor, open <a id="targetLink" href="target.html" target="_blank" rel="noopener">target.html</a> (Dots mode, brightness up).</li>
+      <li><b>Phone:</b> stand it steady, facing the screen, with the camera centred on the dots.
+        <label class="inline">Camera ↔ screen <input id="pD" type="number" min="20" max="120" step="0.5" value="40"> cm</label></li>
+      <li><b>Glasses:</b> halfway, <b>front of the glasses facing the phone</b> (arms pointing to the screen), lens centred on the camera, frame level and upright.
+        <label class="inline">Glasses ↔ screen <input id="pU" type="number" min="5" max="100" step="0.5" value="20"> cm</label></li>
+    </ol>
+    <div class="actions">
+      <button id="btnRef" class="primary" disabled>1 · Capture reference (no glasses)</button>
+      <button id="btnMeasure" disabled>2 · Measure (glasses in place)</button>
+      <button id="btnResetRef" class="ghost small">Reset</button>
+    </div>
+    <div class="readout" id="pReadout" aria-live="polite">
+      <div class="rx">
+        <div><span>SPH</span><b id="pSph">—</b></div>
+        <div><span>CYL</span><b id="pCyl">—</b></div>
+        <div><span>AXIS</span><b id="pAx">—</b></div>
+      </div>
+      <div class="sub" id="pSub">Capture a reference first.</div>
+      <div class="quality" id="pQual"></div>
+      <button id="btnSaveP" class="small" disabled>Save to Right lens</button>
+    </div>
+    <p class="note" id="pRange"></p>
+  </section>
+
+  <!-- ===================== FOCUS METHOD ===================== -->
+  <section class="panel" id="tab-focus" hidden>
+    <p class="lead">Your observation, made quantitative: a phone's focus motor is a <b>Badal optometer</b>. We sweep the focus ourselves and find where each edge direction is sharpest, with and without the lens.</p>
+    <div class="support" id="fSupport">Start the camera to check focus control.</div>
+    <ol class="steps">
+      <li><b>Target:</b> open <a href="target.html#star" target="_blank" rel="noopener">target.html#star</a> (Star mode), filling the camera view.
+        <label class="inline">Camera ↔ screen <input id="fD" type="number" min="15" max="200" step="0.5" value="50"> cm</label>
+        <span class="muted small block" id="fDHint"></span></li>
+      <li><b>Calibrate:</b> no glasses, press <b>1</b>. Better: do it at two distances at least 1 D apart (e.g. 33 cm and 100 cm, measured with a ruler to a few mm, updating the box each time). The second run measures your camera's focus scale, which many phones do not calibrate.</li>
+      <li><b>Glasses:</b> hold them as if the phone were <b>wearing</b> them: back of the lens right in front of the camera, frame level with the phone. Make sure the distance box matches where the phone is now, then press <b>2</b>.
+        <label class="inline">Lens ↔ camera gap <input id="fS" type="number" min="0" max="5" step="0.1" value="1.2"> cm</label></li>
+    </ol>
+    <div class="actions">
+      <button id="btnBase" class="primary" disabled>1 · Baseline sweep (no glasses)</button>
+      <button id="btnLens" disabled>2 · Lens sweep (glasses in place)</button>
+      <button id="btnResetCal" class="ghost small" hidden>Reset calibration</button>
+    </div>
+    <p class="muted small" id="fCal"></p>
+    <canvas id="fPlot" class="plot" aria-label="Sharpness versus focus"></canvas>
+    <div class="readout" id="fReadout" aria-live="polite">
+      <div class="rx">
+        <div><span>SPH</span><b id="fSph">—</b></div>
+        <div><span>CYL</span><b id="fCyl">—</b></div>
+        <div><span>AXIS</span><b id="fAx">—</b></div>
+      </div>
+      <div class="sub" id="fSub">Run the baseline sweep first.</div>
+      <div class="quality" id="fQual"></div>
+      <button id="btnSaveF" class="small" disabled>Save to Right lens</button>
+    </div>
+  </section>
+
+  <!-- ===================== RESULTS ===================== -->
+  <section class="panel" id="tab-results" hidden>
+    <table class="rxtable" id="rxTable">
+      <thead><tr><th></th><th>SPH</th><th>CYL</th><th>AXIS</th><th>SE</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="muted small" id="rxPlus"></p>
+    <div class="actions">
+      <button id="btnCopy" class="small">Copy as text</button>
+      <button id="btnClear" class="ghost small">Clear</button>
+    </div>
+    <p class="note">This is a measuring tool, not a medical device. It reads the power of the glasses you <i>have</i>, not the prescription your eyes <i>need</i>. Confirm with a lensmeter at any optician before ordering lenses.</p>
+  </section>
+
+  <!-- ===================== HOW IT WORKS ===================== -->
+  <section class="panel prose" id="tab-how" hidden>
+    <h3>What a lensmeter does</h3>
+    <p>A focimeter shines a target through the lens and asks <i>how much did the lens bend the light?</i> In the manual instrument you turn a knob until the target is sharp. The knob moves the target, and thanks to the <b>Badal principle</b> its travel is linear in dioptres. Automatic lensmeters skip the knob: a camera measures how far several beams are <b>deflected</b> (Prentice's rule: deflection = distance from centre × power).</p>
+    <h3>Method 1: Pattern (recommended)</h3>
+    <p>A dot grid is photographed without the glasses, then <b>through</b> them. A lens of power matrix <b>P</b> placed <i>u</i> from the screen and <i>s</i> from the camera stretches the image by <b>M = (s+u)·[(s+u)I − s·u·P]⁻¹</b>. We fit <b>M</b> from the dots and invert:</p>
+    <p class="formula">P = (1/s + 1/u) · (I − M⁻¹)</p>
+    <p>A sphere scales the grid evenly, a cylinder stretches it along one direction, and that direction is the axis. Holding the glasses halfway maximises sensitivity and makes the reading insensitive to small position errors.</p>
+    <h3>Method 2: Focus sweep (your autofocus observation)</h3>
+    <p>A phone's lens moves by Δv = f²·(object vergence). That is linear in dioptres, so the camera's focus motor is a Badal optometer. With glasses in front, the light from the target arrives with vergence <b>L′ = −1/u + F</b>, so the focus that gives the sharpest image shifts by about <b>F</b>. A baseline sweep without glasses calibrates the camera's focus offset; a second baseline at another distance also calibrates its scale (a camera that reports 1.10 D for every true 1.00 D would otherwise read a −4.00 lens as about −4.40). Sharpness measured separately for each edge orientation gives the power in each meridian, and fitting <i>M + J₀cos2θ + J₄₅sin2θ</i> yields sphere, cylinder and axis.</p>
+    <p>Full derivations, error budget and references: <a href="RESEARCH.md">RESEARCH.md</a>.</p>
+  </section>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
